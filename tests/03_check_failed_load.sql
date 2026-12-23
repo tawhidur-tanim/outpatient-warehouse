@@ -1,0 +1,28 @@
+-- A failed load must leave the warehouse as it was, and say why in the log.
+USE OutpatientWarehouse;
+GO
+SET NOCOUNT ON;
+DECLARE @before BIGINT = (SELECT CHECKSUM_AGG(CHECKSUM(appointment_id, status_key, patient_key)) FROM dw.fact_appointment);
+DECLARE @rows INT = (SELECT COUNT(*) FROM dw.fact_appointment);
+
+-- Half the extract is missing.
+SELECT * INTO #kept FROM staging.appointments;
+DELETE TOP (50) PERCENT FROM staging.appointments;
+BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
+TRUNCATE TABLE staging.appointments;
+INSERT staging.appointments SELECT * FROM #kept;
+IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50106, 'The cut-off extract was loaded.', 1;
+
+-- A duplicate appointment ID breaks the load after the dimensions have been changed.
+DECLARE @patients INT = (SELECT COUNT(*) FROM dw.dim_patient);
+INSERT staging.patients (mrn) VALUES ('TEST-ONLY');
+INSERT staging.appointments SELECT TOP (1) * FROM staging.appointments;
+BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
+EXEC etl.load_staging;
+IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50107, 'The duplicate was loaded.', 1;
+IF (SELECT COUNT(*) FROM dw.dim_patient) <> @patients
+   OR (SELECT COUNT(*) FROM dw.fact_appointment) <> @rows
+   OR (SELECT CHECKSUM_AGG(CHECKSUM(appointment_id, status_key, patient_key)) FROM dw.fact_appointment) <> @before
+    THROW 50108, 'A failed load changed the warehouse.', 1;
+PRINT 'Passed: failed loads change nothing';
+GO
