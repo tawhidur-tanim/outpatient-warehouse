@@ -1,0 +1,25 @@
+/// One row per medical specialty.
+table Specialty
+
+	column 'Specialty Code'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Specialty Code
+
+	column Specialty
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Specialty
+
+	partition Specialty = m
+		mode: import
+		source =
+				let
+				    File = File.Contents(DataFolder & "\specialty.csv"),
+				    Rows = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Rows, [PromoteAllScalars = true]),
+				    Renamed = Table.RenameColumns(Headers, {{"specialty_code", "Specialty Code"}, {"specialty", "Specialty"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"Specialty Code", type text}, {"Specialty", type text}}, "en-GB")
+				in
+				    Typed

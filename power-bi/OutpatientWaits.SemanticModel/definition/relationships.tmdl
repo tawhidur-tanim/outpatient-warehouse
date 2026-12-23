@@ -1,0 +1,23 @@
+relationship 'Waiting List to Date'
+	fromColumn: 'Waiting List'.'Month End'
+	toColumn: Date.Date
+
+relationship 'Waiting List to Specialty'
+	fromColumn: 'Waiting List'.'Specialty Code'
+	toColumn: Specialty.'Specialty Code'
+
+relationship 'Waiting List to Site'
+	fromColumn: 'Waiting List'.'Site Code'
+	toColumn: Site.'Site Code'
+
+relationship 'Appointments to Date'
+	fromColumn: Appointments.'Month Start'
+	toColumn: Date.Date
+
+relationship 'Appointments to Specialty'
+	fromColumn: Appointments.'Specialty Code'
+	toColumn: Specialty.'Specialty Code'
+
+relationship 'Appointments to Site'
+	fromColumn: Appointments.'Site Code'
+	toColumn: Site.'Site Code'

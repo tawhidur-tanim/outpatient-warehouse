@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "OutpatientWaits"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c32d9b65-4714-4163-a1ec-30bed656744a"
+  }
+}

@@ -1,0 +1,2 @@
+/// Folder that holds the five CSV files. It must be a full path. To change it: Transform data > Edit parameters.
+expression DataFolder = "D:\Dev_Practice\Claude\github-upload\outpatient-warehouse\power-bi\csv" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]

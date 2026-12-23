@@ -1,0 +1,100 @@
+/// Appointment counts, one row per month, specialty, site, outcome, visit type and contact type.
+table Appointments
+
+	/// Appointments where the patient was seen.
+	measure Attended = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Attended" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Appointments missed without warning, or where the patient came too late to be seen.
+	measure 'Did Not Attend' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Did not attend" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Missed appointments as a share of attended and missed. Cancelled appointments are left out.
+	measure 'Did Not Attend (%)' = DIVIDE ( [Did Not Attend], [Attended] + [Did Not Attend] )
+		formatString: 0.0%
+		displayFolder: Appointments
+
+	/// Appointments the hospital cancelled or moved.
+	measure 'Cancelled by Hospital' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Hospital cancelled" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Appointments the patient cancelled.
+	measure 'Cancelled by Patient' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Patient cancelled" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Hospital cancellations as a share of all appointments, including cancelled ones.
+	measure 'Cancelled by Hospital (%)' = DIVIDE ( [Cancelled by Hospital], SUM ( Appointments[Appointment Count] ) )
+		formatString: 0.0%
+		displayFolder: Appointments
+
+	/// First appointments attended.
+	measure 'First Visits' = CALCULATE ( [Attended], Appointments[Visit Type] = "First" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Follow-up appointments attended.
+	measure 'Follow-up Visits' = CALCULATE ( [Attended], Appointments[Visit Type] = "Follow-up" )
+		formatString: #,##0
+		displayFolder: Appointments
+
+	/// Share of attended appointments held by telephone.
+	measure 'Telephone (%)' = DIVIDE ( CALCULATE ( [Attended], Appointments[Contact Type] = "Telephone" ), [Attended] )
+		formatString: 0.0%
+		displayFolder: Appointments
+
+	column 'Month Start'
+		dataType: dateTime
+		isHidden
+		formatString: mmm yyyy
+		summarizeBy: none
+		sourceColumn: Month Start
+
+	column 'Specialty Code'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Specialty Code
+
+	column 'Site Code'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: Site Code
+
+	column Outcome
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Outcome
+
+	column 'Visit Type'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Visit Type
+
+	column 'Contact Type'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Contact Type
+
+	column 'Appointment Count'
+		dataType: int64
+		isHidden
+		formatString: #,##0
+		summarizeBy: none
+		sourceColumn: Appointment Count
+
+	partition Appointments = m
+		mode: import
+		source =
+				let
+				    File = File.Contents(DataFolder & "\appointments.csv"),
+				    Rows = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Headers = Table.PromoteHeaders(Rows, [PromoteAllScalars = true]),
+				    Renamed = Table.RenameColumns(Headers, {{"month_start", "Month Start"}, {"specialty_code", "Specialty Code"}, {"site_code", "Site Code"}, {"outcome", "Outcome"}, {"visit_type", "Visit Type"}, {"contact_type", "Contact Type"}, {"appointments", "Appointment Count"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"Month Start", type date}, {"Specialty Code", type text}, {"Site Code", type text}, {"Outcome", type text}, {"Visit Type", type text}, {"Contact Type", type text}, {"Appointment Count", Int64.Type}}, "en-GB")
+				in
+				    Typed
