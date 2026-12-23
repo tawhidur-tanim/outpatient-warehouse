@@ -1,0 +1,76 @@
+# Outpatient data warehouse
+
+At the end of September 2025, 505 pathways had been waiting a year or more. For 474 of them the patient had not been seen in the last 26 weeks and had nothing booked. Most were referrals that had been lost, not patients in a queue.
+
+This SQL Server project turns three hospital extracts (patients, referrals and outpatient appointments) into a small data warehouse. It reports referral-to-treatment (RTT) waiting times and outpatient activity, and lists the pathways someone should check.
+
+The data is [synthetic](https://github.com/ThomUK/synthetic-hospital-data) and describes a fictional trust. No real patients or hospitals.
+
+![Year-long waits at each month end](docs/year-long-waits.png)
+
+## Main finding
+
+A pathway is flagged when it has gone 26 weeks with no attendance and has no future appointment. At the end of September 2025:
+
+| | Open pathways | Flagged | Flagged and known to be lost |
+|---|---|---|---|
+| All waits | 4,035 | 855 | 429 |
+| 52 weeks or more | 505 | 474 | 368 |
+
+The data set lists the referrals it planted as lost, so the flag can be tested. It found all 429 that had waited 26 weeks or more. It is not proof that a referral is lost: 262 of the 855 had their first appointment after September. They still needed someone to check that a booking was coming.
+
+September is used because the data stops in March 2026. After that, a missing booking may only mean the data ended.
+
+## Design
+
+| Table | One row per | Rows |
+|---|---|---|
+| `dw.fact_appointment` | Appointment slot, including cancelled ones | 315,528 |
+| `dw.fact_rtt_pathway` | RTT pathway, updated as it moves on | 36,331 |
+| `dw.fact_rtt_month_end` | Pathway still open at each month end | 143,498 |
+| `dw.dim_patient` | Version of a patient | 40,295 |
+
+There are also dimensions for date, specialty, site and attendance status.
+
+- **Patient history:** a new GP practice or postcode starts a new version, so past activity stays with the old practice. Other changes are corrected in place.
+- **Merged records:** 198 hospital numbers were replaced by another. `current_mrn` gives the number to count by.
+- **Month-end snapshots:** each uses only the bookings known on that date. If a clock stop is entered late, the month ends after it are corrected.
+- **Unknown codes:** these load against a row called Unknown, so they can be counted.
+
+## Loading
+
+`etl.run_load` runs as one transaction and logs the rows inserted, updated and deleted for each table. It takes about 20 seconds the first time.
+
+- It stops if an extract is more than 10% smaller than the warehouse, because a cut-off file would look like thousands of deletions.
+- Rows with a bad date go to `etl.rejected_row` with the reason.
+- If anything fails, the warehouse stays as it was.
+
+`sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The ETL is written in T-SQL. It does not use SSIS.
+
+## Tests
+
+- All 648 RTT rows and all 1,044 outpatient rows match the monthly figures published with the data.
+- A repeat load changes nothing.
+- A changed GP practice, a late clock stop and a bad date are each handled as described above.
+- A cut-off extract and a duplicate appointment are both stopped, with no change to the warehouse.
+
+## Run it
+
+You need Docker, `curl` and `unzip`.
+
+1. Copy `.env.example` to `.env` and set a strong password.
+2. `bash get-data.sh`
+3. `docker compose up -d`, then wait about 30 seconds.
+4. `bash run-all.sh` (about a minute). Running it again rebuilds the warehouse from the start.
+
+The views in `report` can be opened from Excel or Power BI at `localhost,1437`.
+
+## Limits
+
+- The extracts are full copies, so each load compares every row. A much bigger trust would need extracts of changes only.
+- The sample patient file is a single snapshot, so patient history is shown by the tests, not by the data.
+- Attendance status is the final one. The data also has a log of status changes, which is not used.
+
+## Credits
+
+Data: [ThomUK/synthetic-hospital-data](https://github.com/ThomUK/synthetic-hospital-data), v3 sample.
