@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "b78f576611ec06f96af3",
+  "displayName": "Waiting list",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#F4F6F8'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "visualInteractions": [
+    {
+      "source": "6bc58ba208e929d56e5c",
+      "target": "09c3b2db1fb30ffd29fd",
+      "type": "NoFilter"
+    },
+    {
+      "source": "6bc58ba208e929d56e5c",
+      "target": "fc770e31d3e9b90e24a0",
+      "type": "NoFilter"
+    }
+  ]
+}
