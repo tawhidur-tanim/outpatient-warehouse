@@ -10,7 +10,7 @@ A three-page Power BI report on the outpatient warehouse. It shows who has waite
 
 ## Open it
 
-1. Install Power BI Desktop (September 2026 or later).
+1. Install the latest Power BI Desktop.
 2. Open `OutpatientWaits.pbip`.
 3. If this folder isn't in `D:\Dev_Practice\Claude\github-upload\outpatient-warehouse`, choose **Transform data > Edit parameters** and set `DataFolder` to the full path of the `csv` folder.
 4. Choose **Refresh**. The report opens empty until you do this.
