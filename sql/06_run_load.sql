@@ -13,9 +13,9 @@ BEGIN
             THROW 50001, 'A later date has already been loaded.', 1;
         -- A cut-off extract would otherwise look like thousands of deleted appointments.
         IF (SELECT COUNT(*) FROM staging.appointments) < 0.9 * (SELECT COUNT(*) FROM dw.fact_appointment)
-            THROW 50002, 'The appointments extract is more than 10% smaller than the warehouse. Load stopped.', 1;
+            THROW 50002, 'The appointments extract is more than 10%% smaller than the warehouse. Load stopped.', 1;
         IF (SELECT COUNT(*) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL) < 0.9 * (SELECT COUNT(*) FROM dw.fact_rtt_pathway)
-            THROW 50003, 'The referrals extract is more than 10% smaller than the warehouse. Load stopped.', 1;
+            THROW 50003, 'The referrals extract is more than 10%% smaller than the warehouse. Load stopped.', 1;
 
         BEGIN TRANSACTION;
         EXEC etl.load_dimensions     @id, @as_of;
