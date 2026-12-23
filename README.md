@@ -45,6 +45,8 @@ Needs Docker, `curl` and `unzip`.
 
 The `report` views can be opened from Excel or Power BI at `localhost,1437`.
 
+A three-page [Power BI report](power-bi/README.md) is in `power-bi`.
+
 ## Limits
 
 - The sample's first clock starts are in July 2022, so part of the rise in the chart is the sample filling up.
