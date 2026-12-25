@@ -4,7 +4,9 @@ A SQL Server 2022 warehouse for patient, referral and outpatient appointment ext
 
 The hospital and patients are made up. The data is the v3 sample from [synthetic-hospital-data](https://github.com/ThomUK/synthetic-hospital-data) (MIT, see `THIRD_PARTY_NOTICES.txt`).
 
-![Year-long waits at each month end](docs/year-long-waits.png)
+![Waiting list page of the Power BI report](docs/power-bi-waiting-list.png)
+
+The [Power BI report](power-bi/README.md) also has pages for referrals to check and appointments.
 
 ## Result
 
@@ -43,12 +45,10 @@ Needs Docker, `curl` and `unzip`.
 3. `docker compose up -d` and wait about 30 seconds.
 4. `bash run-all.sh` (rebuilds the warehouse every time)
 
-The `report` views can be opened from Excel or Power BI at `localhost,1437`.
-
-A three-page [Power BI report](power-bi/README.md) is in `power-bi`.
+The `report` views can also be opened from Excel at `localhost,1437`.
 
 ## Limits
 
-- The sample's first clock starts are in July 2022, so part of the rise in the chart is the sample filling up.
+- The sample's first clock starts are in July 2022, so part of the rise in waits of 52 weeks or more is the sample filling up.
 - The patient file is a single snapshot. Only the tests show patient history working.
 - Every load compares every row.
