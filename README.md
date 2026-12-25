@@ -53,6 +53,7 @@ There are also dimensions for date, specialty, site and attendance status.
 - All 648 RTT rows and all 1,044 outpatient rows match the monthly figures published with the data.
 - A repeat load changes nothing.
 - A changed GP practice, a late clock stop, a bad appointment date and a bad clock stop date are each handled as described above.
+- The main finding is worked out again and must match the README.
 - A cut-off extract, a duplicate appointment and an extract full of bad dates are all stopped, with no change to the warehouse.
 
 ## Run it
