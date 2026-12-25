@@ -19,7 +19,7 @@ CREATE TABLE dw.fact_appointment (
 );
 CREATE CLUSTERED COLUMNSTORE INDEX cci_fact_appointment ON dw.fact_appointment;
 
--- RTT = referral to treatment. The row is updated when the clock stops.
+-- RTT = referral to treatment. The row is updated when the patient is first seen and when the clock stops.
 CREATE TABLE dw.fact_rtt_pathway (
     pathway_id        VARCHAR(20) NOT NULL PRIMARY KEY,
     referral_id       VARCHAR(20) NOT NULL,

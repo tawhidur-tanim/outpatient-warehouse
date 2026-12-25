@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The sample zip is 70 MB. Only the files the load and tests need are unzipped.
+# Gets the sample hospital data (70 MB zip) and extracts what the load and tests read.
 set -euo pipefail
 cd "$(dirname "$0")"
 commit=10f840dbe7172b781bbf58a99dce34ab8d879d49
