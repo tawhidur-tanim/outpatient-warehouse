@@ -1,4 +1,4 @@
--- The data set comes with its own published monthly figures. The warehouse should give the same numbers.
+-- The answers tables hold the monthly figures published with the data set.
 USE OutpatientWarehouse;
 GO
 DECLARE @rtt_rows INT, @rtt_same INT, @op_rows INT, @op_same INT;

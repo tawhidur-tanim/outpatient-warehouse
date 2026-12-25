@@ -1,4 +1,4 @@
--- Changes the staging tables, runs the load and checks the result. Everything is rolled back at the end.
+-- This edits staging and runs real loads, all inside a transaction that is rolled back at the end.
 USE OutpatientWarehouse;
 GO
 SET NOCOUNT ON;
@@ -6,14 +6,14 @@ SET XACT_ABORT ON;
 DECLARE @id INT;
 BEGIN TRANSACTION;
 
--- 1. Loading the same extract again changes nothing.
+-- Same extract again
 EXEC etl.run_load @as_of = '2026-03-31';
 SET @id = (SELECT MAX(load_run_id) FROM etl.load_run);
 IF EXISTS (SELECT 1 FROM etl.load_step WHERE load_run_id = @id AND inserted + updated + deleted > 0)
     THROW 50101, 'A repeat load changed something.', 1;
 PRINT 'Passed: a repeat load changes nothing';
 
--- 2. A patient moves practice, a clock stop is entered late, an appointment has a bad date.
+-- Set up a practice change, a late clock stop and a bad date, then load them together
 DECLARE @mrn VARCHAR(20) = (SELECT MIN(mrn) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL);
 DECLARE @old_versions INT = (SELECT COUNT(*) FROM dw.dim_patient WHERE mrn = @mrn);
 DECLARE @old_activity INT = (SELECT COUNT(*) FROM dw.fact_appointment AS f JOIN dw.dim_patient AS p ON p.patient_key = f.patient_key WHERE p.mrn = @mrn);

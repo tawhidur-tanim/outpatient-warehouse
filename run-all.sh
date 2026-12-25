@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the warehouse, runs the first load, then runs the tests.
+# Runs the sql and tests folders in file name order. This rebuilds the warehouse tables.
 set -euo pipefail
 cd "$(dirname "$0")"
 for script in sql/*.sql tests/*.sql; do

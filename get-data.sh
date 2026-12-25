@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Downloads the synthetic hospital sample (70 MB) and unzips the files used here.
+# The sample zip is 70 MB. Only the files the load and tests need are unzipped.
 set -euo pipefail
 cd "$(dirname "$0")"
 commit=10f840dbe7172b781bbf58a99dce34ab8d879d49
