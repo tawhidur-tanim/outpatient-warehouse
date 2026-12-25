@@ -43,7 +43,7 @@ There are also dimensions for date, specialty, site and attendance status.
 
 - It stops if an extract is more than 10% smaller than the warehouse, because a cut-off file would look like thousands of deletions.
 - It also stops if more than 1% of appointments or referrals are rejected.
-- Rows with a bad date go to `etl.rejected_row` with the reason.
+- Appointments with a bad date and pathways with a bad clock start or stop go to `etl.rejected_row` with the reason. If the row was loaded before, it comes out of the warehouse until the date is fixed. Bad booking and cancellation dates are left blank.
 - If anything fails, the warehouse stays as it was.
 
 `sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The ETL is all T-SQL, with no SSIS.
@@ -52,7 +52,7 @@ There are also dimensions for date, specialty, site and attendance status.
 
 - All 648 RTT rows and all 1,044 outpatient rows match the monthly figures published with the data.
 - A repeat load changes nothing.
-- A changed GP practice, a late clock stop and a bad date are each handled as described above.
+- A changed GP practice, a late clock stop, a bad appointment date and a bad clock stop date are each handled as described above.
 - A cut-off extract, a duplicate appointment and an extract full of bad dates are all stopped, with no change to the warehouse.
 
 ## Run it

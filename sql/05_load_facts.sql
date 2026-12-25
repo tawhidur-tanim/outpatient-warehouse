@@ -51,10 +51,14 @@ BEGIN
     SET NOCOUNT ON;
     INSERT etl.rejected_row (load_run_id, table_name, row_id, reason)
     SELECT @load_run_id, 'referrals', referral_id,
-           IIF(TRY_CONVERT(DATE, rtt_period_start_date) IS NULL, 'Bad clock start date', 'Clock stops before it starts')
+           CASE WHEN TRY_CONVERT(DATE, rtt_period_start_date) IS NULL THEN 'Bad clock start date'
+                WHEN TRY_CONVERT(DATE, rtt_period_end_date) IS NULL THEN 'Bad clock stop date'
+                ELSE 'Clock stops before it starts' END
     FROM staging.referrals
     WHERE rtt_pathway_id IS NOT NULL
       AND (TRY_CONVERT(DATE, rtt_period_start_date) IS NULL
+           -- TRY_CONVERT turns a bad stop date into NULL, which would look like a clock still running
+           OR (rtt_period_end_date IS NOT NULL AND TRY_CONVERT(DATE, rtt_period_end_date) IS NULL)
            OR TRY_CONVERT(DATE, rtt_period_end_date) < TRY_CONVERT(DATE, rtt_period_start_date));
 
     SELECT f.referral_id, MIN(d.full_date) AS first_attended INTO #first
@@ -74,7 +78,7 @@ BEGIN
     LEFT JOIN dw.dim_specialty AS sp ON sp.specialty_code = r.specialty_code
     LEFT JOIN dw.dim_site AS si ON si.site_code = r.site_code
     LEFT JOIN #first AS fa ON fa.referral_id = r.referral_id
-    WHERE r.rtt_pathway_id IS NOT NULL AND x.clock_start IS NOT NULL AND (x.clock_stop IS NULL OR x.clock_stop >= x.clock_start);
+    WHERE r.rtt_pathway_id IS NOT NULL AND x.clock_start IS NOT NULL AND (r.rtt_period_end_date IS NULL OR x.clock_stop >= x.clock_start);
 
     DECLARE @inserted INT, @updated INT, @deleted INT;
     DELETE m FROM dw.fact_rtt_month_end AS m WHERE NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.pathway_id = m.pathway_id);
