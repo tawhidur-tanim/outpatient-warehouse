@@ -1,32 +1,32 @@
 -- figures in the README result table. M-OP-03 = referrals planted as lost
-USE OutpatientWarehouse;
-GO
-SET NOCOUNT ON;
-SELECT IIF(f.days_waited >= 52 * 7, 1, 0) AS over_52_weeks,
-       CAST(f.needs_validation AS INT) AS flagged,
-       IIF(EXISTS (SELECT 1 FROM answers.mess_log AS m WHERE m.mess_id = 'M-OP-03' AND m.row_key = p.referral_id), 1, 0) AS lost,
-       IIF(p.first_attended > '2025-09-30', 1, 0) AS first_seen_later
-INTO #september
-FROM dw.fact_rtt_month_end AS f
-JOIN dw.fact_rtt_pathway AS p ON p.pathway_id = f.pathway_id
-WHERE f.month_end_key = 20250930;
+use OutpatientWarehouse;
+go
+set nocount on;
+select iif(f.days_waited >= 52 * 7, 1, 0) as over_52_weeks,
+       cast(f.needs_validation as int) as flagged,
+       iif(exists (select 1 from answers.mess_log as m where m.mess_id = 'M-OP-03' and m.row_key = p.referral_id), 1, 0) as lost,
+       iif(p.first_attended > '2025-09-30', 1, 0) as first_seen_later
+into #september
+from dw.fact_rtt_month_end as f
+join dw.fact_rtt_pathway as p on p.pathway_id = f.pathway_id
+where f.month_end_key = 20250930;
 
-DECLARE @open INT, @flagged INT, @flagged_lost INT, @flagged_seen_later INT, @open_52 INT, @flagged_52 INT, @flagged_lost_52 INT;
-SELECT @open = COUNT(*),
-       @flagged = SUM(flagged),
-       @flagged_lost = SUM(flagged * lost),
-       @flagged_seen_later = SUM(flagged * first_seen_later),
-       @open_52 = SUM(over_52_weeks),
-       @flagged_52 = SUM(over_52_weeks * flagged),
-       @flagged_lost_52 = SUM(over_52_weeks * flagged * lost)
-FROM #september;
+declare @open int, @flagged int, @flagged_lost int, @flagged_seen_later int, @open_52 int, @flagged_52 int, @flagged_lost_52 int;
+select @open = count(*),
+       @flagged = sum(flagged),
+       @flagged_lost = sum(flagged * lost),
+       @flagged_seen_later = sum(flagged * first_seen_later),
+       @open_52 = sum(over_52_weeks),
+       @flagged_52 = sum(over_52_weeks * flagged),
+       @flagged_lost_52 = sum(over_52_weeks * flagged * lost)
+from #september;
 
-SELECT 'All waits' AS waits, @open AS open_pathways, @flagged AS flagged, @flagged_lost AS flagged_and_lost, @flagged_seen_later AS flagged_but_seen_later
-UNION ALL
-SELECT '52 weeks or more', @open_52, @flagged_52, @flagged_lost_52, NULL;
+select 'All waits' as waits, @open as open_pathways, @flagged as flagged, @flagged_lost as flagged_and_lost, @flagged_seen_later as flagged_but_seen_later
+union all
+select '52 weeks or more', @open_52, @flagged_52, @flagged_lost_52, null;
 
-IF @open <> 4035 OR @flagged <> 855 OR @flagged_lost <> 429 OR @flagged_seen_later <> 262
-   OR @open_52 <> 505 OR @flagged_52 <> 474 OR @flagged_lost_52 <> 368
-    THROW 50113, 'The main finding does not match the README.', 1;
-PRINT 'Passed: the main finding matches the README';
-GO
+if @open <> 4035 or @flagged <> 855 or @flagged_lost <> 429 or @flagged_seen_later <> 262
+   or @open_52 <> 505 or @flagged_52 <> 474 or @flagged_lost_52 <> 368
+    throw 50113, 'The main finding does not match the README.', 1;
+print 'Passed: the main finding matches the README';
+go

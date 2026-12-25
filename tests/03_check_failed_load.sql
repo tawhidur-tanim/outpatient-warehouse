@@ -1,45 +1,45 @@
 -- Loads that should fail. Staging is put back after each one.
-USE OutpatientWarehouse;
-GO
-SET NOCOUNT ON;
-DECLARE @before BIGINT = (SELECT CHECKSUM_AGG(CHECKSUM(appointment_id, status_key, patient_key)) FROM dw.fact_appointment);
-DECLARE @rows INT = (SELECT COUNT(*) FROM dw.fact_appointment);
-DECLARE @pathways INT = (SELECT COUNT(*) FROM dw.fact_rtt_pathway);
+use OutpatientWarehouse;
+go
+set nocount on;
+declare @before bigint = (select checksum_agg(checksum(appointment_id, status_key, patient_key)) from dw.fact_appointment);
+declare @rows int = (select count(*) from dw.fact_appointment);
+declare @pathways int = (select count(*) from dw.fact_rtt_pathway);
 
 -- Cut-off extract: drop half the rows
-SELECT * INTO #kept FROM staging.appointments;
-DELETE TOP (50) PERCENT FROM staging.appointments;
-BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
-TRUNCATE TABLE staging.appointments;
-INSERT staging.appointments SELECT * FROM #kept;
-IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50106, 'The cut-off extract was loaded.', 1;
+select * into #kept from staging.appointments;
+delete top (50) percent from staging.appointments;
+begin try exec etl.run_load @as_of = '2026-03-31'; end try begin catch print concat('Stopped as expected: ', error_message()); end catch;
+truncate table staging.appointments;
+insert staging.appointments select * from #kept;
+if (select top (1) status from etl.load_run order by load_run_id desc) <> 'Failed' throw 50106, 'The cut-off extract was loaded.', 1;
 
 -- duplicate ID: fails after the dimensions have loaded
-DECLARE @patients INT = (SELECT COUNT(*) FROM dw.dim_patient);
-INSERT staging.patients (mrn) VALUES ('TEST-ONLY');
-INSERT staging.appointments SELECT TOP (1) * FROM staging.appointments;
-BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
-EXEC etl.load_staging;
-IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50107, 'The duplicate was loaded.', 1;
-IF (SELECT COUNT(*) FROM dw.dim_patient) <> @patients
-   OR (SELECT COUNT(*) FROM dw.fact_appointment) <> @rows
-   OR (SELECT CHECKSUM_AGG(CHECKSUM(appointment_id, status_key, patient_key)) FROM dw.fact_appointment) <> @before
-    THROW 50108, 'A failed load changed the warehouse.', 1;
+declare @patients int = (select count(*) from dw.dim_patient);
+insert staging.patients (mrn) values ('TEST-ONLY');
+insert staging.appointments select top (1) * from staging.appointments;
+begin try exec etl.run_load @as_of = '2026-03-31'; end try begin catch print concat('Stopped as expected: ', error_message()); end catch;
+exec etl.load_staging;
+if (select top (1) status from etl.load_run order by load_run_id desc) <> 'Failed' throw 50107, 'The duplicate was loaded.', 1;
+if (select count(*) from dw.dim_patient) <> @patients
+   or (select count(*) from dw.fact_appointment) <> @rows
+   or (select checksum_agg(checksum(appointment_id, status_key, patient_key)) from dw.fact_appointment) <> @before
+    throw 50108, 'A failed load changed the warehouse.', 1;
 
 -- every date bad but the row count is right, so the 1% check has to catch it
-UPDATE staging.appointments SET appointment_datetime = 'not a date';
-BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
-EXEC etl.load_staging;
-IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50109, 'An extract full of bad appointment dates was loaded.', 1;
+update staging.appointments set appointment_datetime = 'not a date';
+begin try exec etl.run_load @as_of = '2026-03-31'; end try begin catch print concat('Stopped as expected: ', error_message()); end catch;
+exec etl.load_staging;
+if (select top (1) status from etl.load_run order by load_run_id desc) <> 'Failed' throw 50109, 'An extract full of bad appointment dates was loaded.', 1;
 
-UPDATE staging.referrals SET rtt_period_start_date = 'not a date';
-BEGIN TRY EXEC etl.run_load @as_of = '2026-03-31'; END TRY BEGIN CATCH PRINT CONCAT('Stopped as expected: ', ERROR_MESSAGE()); END CATCH;
-EXEC etl.load_staging;
-IF (SELECT TOP (1) status FROM etl.load_run ORDER BY load_run_id DESC) <> 'Failed' THROW 50110, 'An extract full of bad clock starts was loaded.', 1;
+update staging.referrals set rtt_period_start_date = 'not a date';
+begin try exec etl.run_load @as_of = '2026-03-31'; end try begin catch print concat('Stopped as expected: ', error_message()); end catch;
+exec etl.load_staging;
+if (select top (1) status from etl.load_run order by load_run_id desc) <> 'Failed' throw 50110, 'An extract full of bad clock starts was loaded.', 1;
 
-IF (SELECT COUNT(*) FROM dw.fact_appointment) <> @rows
-   OR (SELECT CHECKSUM_AGG(CHECKSUM(appointment_id, status_key, patient_key)) FROM dw.fact_appointment) <> @before
-   OR (SELECT COUNT(*) FROM dw.fact_rtt_pathway) <> @pathways
-    THROW 50111, 'A load with too many bad dates changed the warehouse.', 1;
-PRINT 'Passed: failed loads change nothing';
-GO
+if (select count(*) from dw.fact_appointment) <> @rows
+   or (select checksum_agg(checksum(appointment_id, status_key, patient_key)) from dw.fact_appointment) <> @before
+   or (select count(*) from dw.fact_rtt_pathway) <> @pathways
+    throw 50111, 'A load with too many bad dates changed the warehouse.', 1;
+print 'Passed: failed loads change nothing';
+go
