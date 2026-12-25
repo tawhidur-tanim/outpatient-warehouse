@@ -1,4 +1,4 @@
--- Staging holds the latest extract as text. It is emptied and refilled on every load.
+-- Everything comes in as text, so a bad date gets this far and can be rejected with a reason later.
 USE OutpatientWarehouse;
 GO
 DROP TABLE IF EXISTS staging.patients, staging.referrals, staging.appointments, staging.patient_events,

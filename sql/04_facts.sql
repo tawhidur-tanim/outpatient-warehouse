@@ -1,7 +1,7 @@
 USE OutpatientWarehouse;
 GO
 DROP TABLE IF EXISTS dw.fact_rtt_month_end, dw.fact_rtt_pathway, dw.fact_appointment;
--- One row per appointment slot, including cancelled ones.
+-- Cancelled appointments are in here too.
 CREATE TABLE dw.fact_appointment (
     appointment_id    VARCHAR(20) NOT NULL PRIMARY KEY NONCLUSTERED,
     referral_id       VARCHAR(20) NULL,
@@ -19,7 +19,7 @@ CREATE TABLE dw.fact_appointment (
 );
 CREATE CLUSTERED COLUMNSTORE INDEX cci_fact_appointment ON dw.fact_appointment;
 
--- One row per referral-to-treatment (RTT) pathway, updated as it moves on.
+-- RTT = referral to treatment. The row is updated when the clock stops.
 CREATE TABLE dw.fact_rtt_pathway (
     pathway_id        VARCHAR(20) NOT NULL PRIMARY KEY,
     referral_id       VARCHAR(20) NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE dw.fact_rtt_pathway (
     days_to_first     AS DATEDIFF(DAY, clock_start, first_attended),
     days_to_stop      AS DATEDIFF(DAY, clock_start, clock_stop)
 );
--- One row per pathway still open at each month end. Only what was known by that date is used.
+-- Pathways still open at each month end. Bookings made after the month end don't count.
 CREATE TABLE dw.fact_rtt_month_end (
     month_end_key     INT  NOT NULL REFERENCES dw.dim_date,
     pathway_id        VARCHAR(20) NOT NULL REFERENCES dw.fact_rtt_pathway,

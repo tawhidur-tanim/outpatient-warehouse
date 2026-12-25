@@ -1,6 +1,6 @@
 USE OutpatientWarehouse;
 GO
--- One load is one transaction. If any step or check fails, the warehouse stays as it was and the log says why.
+-- The load_run row is written before the transaction starts, so a failed load still shows in the log.
 CREATE OR ALTER PROCEDURE etl.run_load @as_of DATE
 AS
 BEGIN
@@ -11,7 +11,7 @@ BEGIN
     BEGIN TRY
         IF EXISTS (SELECT 1 FROM etl.load_run WHERE status = 'Succeeded' AND as_of_date > @as_of)
             THROW 50001, 'A later date has already been loaded.', 1;
-        -- A cut-off extract would otherwise look like thousands of deleted appointments.
+        -- Rows missing from the extract get deleted, so a cut-off file would wipe thousands of appointments.
         IF (SELECT COUNT(*) FROM staging.appointments) < 0.9 * (SELECT COUNT(*) FROM dw.fact_appointment)
             THROW 50002, 'The appointments extract is more than 10%% smaller than the warehouse. Load stopped.', 1;
         IF (SELECT COUNT(*) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL) < 0.9 * (SELECT COUNT(*) FROM dw.fact_rtt_pathway)

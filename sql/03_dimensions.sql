@@ -1,4 +1,4 @@
--- Every dimension has a row with key -1, so a fact with a missing or unknown code still loads and can be counted.
+-- Key -1 is the Unknown row. Facts with a missing or unknown code point to it.
 USE OutpatientWarehouse;
 GO
 DROP TABLE IF EXISTS dw.fact_rtt_month_end, dw.fact_rtt_pathway, dw.fact_appointment;
@@ -29,12 +29,12 @@ CREATE TABLE dw.dim_attendance_status (
     description  VARCHAR(120) NOT NULL,
     status_group VARCHAR(20)  NOT NULL
 );
--- One row per version of a patient. A new GP practice or postcode starts a new version, so past activity stays
--- with the practice the patient had at the time. Anything else is corrected in place.
+-- A new GP practice or postcode starts a new row, so old activity stays with the old practice.
+-- Other changes overwrite the existing rows.
 CREATE TABLE dw.dim_patient (
     patient_key   INT IDENTITY PRIMARY KEY,
     mrn           VARCHAR(20) NOT NULL,
-    current_mrn   VARCHAR(20) NOT NULL,                -- the number to count by, after record merges
+    current_mrn   VARCHAR(20) NOT NULL,                -- use this to count patients, some records were merged
     sex           VARCHAR(5)  NULL,
     date_of_birth DATE        NULL,
     ethnicity     VARCHAR(5)  NULL,
@@ -42,7 +42,7 @@ CREATE TABLE dw.dim_patient (
     gp_practice   VARCHAR(10) NULL,
     postcode      VARCHAR(10) NULL,
     valid_from    DATE        NOT NULL,
-    valid_to      DATE        NOT NULL,                -- the day the next version starts
+    valid_to      DATE        NOT NULL,                -- same day the next version starts
     is_current    BIT         NOT NULL,
     UNIQUE (mrn, valid_from)
 );
@@ -92,7 +92,7 @@ BEGIN
     FROM staging.attendance_status AS s
     WHERE NOT EXISTS (SELECT 1 FROM dw.dim_attendance_status AS d WHERE d.status_code = s.status_code);
 
-    -- A merge message (A40) says which number replaced which. A replaced number can be replaced again, so follow the chain.
+    -- A40 is a merge message: mrn replaces prior_mrn. The new number can itself be replaced later, so follow the chain.
     WITH merges AS (
         SELECT DISTINCT prior_mrn AS old_mrn, mrn AS new_mrn FROM staging.patient_events
         WHERE event_type = 'A40' AND prior_mrn IS NOT NULL AND prior_mrn <> mrn
@@ -119,7 +119,7 @@ BEGIN
                   EXCEPT SELECT d.current_mrn, d.sex, d.date_of_birth, d.ethnicity, d.date_of_death);
     SET @corrected = @@ROWCOUNT;
 
-    -- A second change on the same day replaces that day's version.
+    -- If the current version already starts on this date, update it. (mrn, valid_from) has to be unique.
     UPDATE d SET gp_practice = p.gp_practice, postcode = p.postcode
     FROM dw.dim_patient AS d JOIN #patients AS p ON p.mrn = d.mrn
     WHERE d.is_current = 1 AND d.valid_from >= @as_of
