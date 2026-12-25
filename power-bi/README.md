@@ -1,23 +1,14 @@
-# Outpatient waiting times report
+# Power BI report
 
-A three-page Power BI report on the outpatient warehouse. It shows who has waited too long and which referrals may have been lost. The data is synthetic.
+Three pages: the waiting list, referrals to check, and appointments. The data is synthetic.
 
-| Page | What it answers |
-|---|---|
-| Waiting list | How many are waiting, how long, and is it getting worse? |
-| Referrals to check | Who hasn't been seen for 26 weeks and has nothing booked? |
-| Appointments | How many are missed or cancelled, and in which specialties? |
+Open `OutpatientWaits.pbip` in Power BI Desktop and choose Refresh. It is empty until then. If the project is in a different folder on your computer, first set `DataFolder` under Transform data > Edit parameters to the full path of `power-bi\csv`.
 
-## Open it
+The report reads CSV files, so it works without SQL Server. `export-csv.sh` saves them from the `pbi` views in `sql/09_power_bi_views.sql`.
 
-1. Install the latest Power BI Desktop.
-2. Open `OutpatientWaits.pbip`.
-3. If this folder isn't in `D:\Dev_Practice\Claude\github-upload\outpatient-warehouse`, choose **Transform data > Edit parameters** and set `DataFolder` to the full path of the `csv` folder.
-4. Choose **Refresh**. The report opens empty until you do this.
+## Figures to check against
 
-## Check the numbers
-
-These come from the warehouse, not from Power BI. With all specialties and sites selected, the cards should match.
+From the SQL, for all specialties and sites:
 
 | Waiting list | Sep 2024 | Sep 2025 | Mar 2026 |
 |---|---|---|---|
@@ -35,15 +26,4 @@ These come from the warehouse, not from Power BI. With all specialties and sites
 | Cancelled by hospital | 17.4% | 17.1% | 17.2% |
 | By telephone | 18.7% | 18.8% | 18.7% |
 
-## Design
-
-- **Star schema:** two fact tables (`Waiting List`, `Appointments`) share three dimensions (`Date`, `Specialty`, `Site`). Filters run one way, from dimension to fact.
-- **Month ends are never added together.** `Waiting List` has one row per referral at each month end, so a referral that waits a year appears 12 times. `Open Pathways` counts only the last date in the selection. The other waiting-list measures are built on it.
-- **Percentages are worked out from totals,** not by averaging monthly percentages.
-- **Views, not tables:** the five `pbi` views in `sql/09_power_bi_views.sql` hold only what the report needs. `export-csv.sh` saves them as CSV, so the report opens without SQL Server.
-
-## Limits
-
-- The data starts with referrals from July 2022, so nobody can reach 52 weeks before July 2023. Part of the early rise in long waits comes from that.
-- After September 2025 the "to check" flag may count too many. The data ends in March 2026, so later bookings are missing.
-- The flag is a prompt to look at the referral, not proof that it was lost.
+Month ends can't be added together, because a referral that waits a year is in 12 of them. The measures use the last month selected.
