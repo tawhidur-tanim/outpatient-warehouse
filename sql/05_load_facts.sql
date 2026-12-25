@@ -1,152 +1,152 @@
-USE OutpatientWarehouse;
-GO
-CREATE OR ALTER PROCEDURE etl.load_appointments @load_run_id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    INSERT etl.rejected_row (load_run_id, table_name, row_id, reason)
-    SELECT @load_run_id, 'appointments', appointment_id,
-           IIF(appointment_id IS NULL, 'No appointment ID', CONCAT('Bad or out-of-range appointment date: ', appointment_datetime))
-    FROM staging.appointments AS a
-    WHERE appointment_id IS NULL
-       OR NOT EXISTS (SELECT 1 FROM dw.dim_date AS d WHERE d.full_date = TRY_CONVERT(DATE, a.appointment_datetime));
+use OutpatientWarehouse;
+go
+create or alter procedure etl.load_appointments @load_run_id int
+as
+begin
+    set nocount on;
+    insert etl.rejected_row (load_run_id, table_name, row_id, reason)
+    select @load_run_id, 'appointments', appointment_id,
+           iif(appointment_id is null, 'No appointment ID', concat('Bad or out-of-range appointment date: ', appointment_datetime))
+    from staging.appointments as a
+    where appointment_id is null
+       or not exists (select 1 from dw.dim_date as d where d.full_date = try_convert(date, a.appointment_datetime));
 
-    SELECT a.appointment_id, a.referral_id, d.date_key, b.date_key AS booked_date_key,
-           TRY_CONVERT(DATE, a.cancelled_datetime) AS cancelled_date,
-           COALESCE(p.patient_key, -1) AS patient_key, COALESCE(sp.specialty_key, -1) AS specialty_key,
-           COALESCE(si.site_key, -1) AS site_key, COALESCE(st.status_key, -1) AS status_key,
-           CAST(IIF(a.first_attendance IN ('1', '3'), 1, 0) AS BIT) AS is_first,
-           CAST(IIF(a.first_attendance IN ('3', '4'), 1, 0) AS BIT) AS is_telephone,
-           CAST(IIF(r.referral_source = '03', 1, 0) AS BIT) AS is_gp_referral,
-           DATEDIFF(DAY, TRY_CONVERT(DATE, r.referral_received_date), d.full_date) AS days_since_referral
-    INTO #new
-    FROM staging.appointments AS a
-    JOIN dw.dim_date AS d ON d.full_date = TRY_CONVERT(DATE, a.appointment_datetime)
-    LEFT JOIN dw.dim_date AS b ON b.full_date = TRY_CONVERT(DATE, a.booked_datetime)
-    LEFT JOIN dw.dim_patient AS p ON p.mrn = a.mrn AND d.full_date >= p.valid_from AND d.full_date < p.valid_to
-    LEFT JOIN dw.dim_specialty AS sp ON sp.specialty_code = a.specialty_code
-    LEFT JOIN dw.dim_site AS si ON si.site_code = a.site_code
-    LEFT JOIN dw.dim_attendance_status AS st ON st.status_code = a.attendance_status
-    LEFT JOIN staging.referrals AS r ON r.referral_id = a.referral_id
-    WHERE a.appointment_id IS NOT NULL;
+    select a.appointment_id, a.referral_id, d.date_key, b.date_key as booked_date_key,
+           try_convert(date, a.cancelled_datetime) as cancelled_date,
+           coalesce(p.patient_key, -1) as patient_key, coalesce(sp.specialty_key, -1) as specialty_key,
+           coalesce(si.site_key, -1) as site_key, coalesce(st.status_key, -1) as status_key,
+           cast(iif(a.first_attendance in ('1', '3'), 1, 0) as bit) as is_first,
+           cast(iif(a.first_attendance in ('3', '4'), 1, 0) as bit) as is_telephone,
+           cast(iif(r.referral_source = '03', 1, 0) as bit) as is_gp_referral,
+           datediff(day, try_convert(date, r.referral_received_date), d.full_date) as days_since_referral
+    into #new
+    from staging.appointments as a
+    join dw.dim_date as d on d.full_date = try_convert(date, a.appointment_datetime)
+    left join dw.dim_date as b on b.full_date = try_convert(date, a.booked_datetime)
+    left join dw.dim_patient as p on p.mrn = a.mrn and d.full_date >= p.valid_from and d.full_date < p.valid_to
+    left join dw.dim_specialty as sp on sp.specialty_code = a.specialty_code
+    left join dw.dim_site as si on si.site_code = a.site_code
+    left join dw.dim_attendance_status as st on st.status_code = a.attendance_status
+    left join staging.referrals as r on r.referral_id = a.referral_id
+    where a.appointment_id is not null;
 
-    DECLARE @deleted INT, @changed INT, @total INT;
+    declare @deleted int, @changed int, @total int;
     -- delete and reinsert changed rows, columnstore updates do that anyway
-    DELETE f FROM dw.fact_appointment AS f WHERE NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.appointment_id = f.appointment_id);
-    SET @deleted = @@ROWCOUNT;
-    DELETE f FROM dw.fact_appointment AS f JOIN #new AS n ON n.appointment_id = f.appointment_id
-    WHERE EXISTS (SELECT n.* EXCEPT
-                  SELECT f.appointment_id, f.referral_id, f.date_key, f.booked_date_key, f.cancelled_date, f.patient_key, f.specialty_key,
+    delete f from dw.fact_appointment as f where not exists (select 1 from #new as n where n.appointment_id = f.appointment_id);
+    set @deleted = @@rowcount;
+    delete f from dw.fact_appointment as f join #new as n on n.appointment_id = f.appointment_id
+    where exists (select n.* except
+                  select f.appointment_id, f.referral_id, f.date_key, f.booked_date_key, f.cancelled_date, f.patient_key, f.specialty_key,
                          f.site_key, f.status_key, f.is_first, f.is_telephone, f.is_gp_referral, f.days_since_referral);
-    SET @changed = @@ROWCOUNT;
-    INSERT dw.fact_appointment
-    SELECT * FROM #new AS n WHERE NOT EXISTS (SELECT 1 FROM dw.fact_appointment AS f WHERE f.appointment_id = n.appointment_id);
-    SET @total = @@ROWCOUNT;
-    INSERT etl.load_step VALUES (@load_run_id, 'fact_appointment', @total - @changed, @changed, @deleted);
-END;
-GO
-CREATE OR ALTER PROCEDURE etl.load_rtt_pathways @load_run_id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    INSERT etl.rejected_row (load_run_id, table_name, row_id, reason)
-    SELECT @load_run_id, 'referrals', referral_id,
-           CASE WHEN TRY_CONVERT(DATE, rtt_period_start_date) IS NULL THEN 'Bad clock start date'
-                WHEN TRY_CONVERT(DATE, rtt_period_end_date) IS NULL THEN 'Bad clock stop date'
-                ELSE 'Clock stops before it starts' END
-    FROM staging.referrals
-    WHERE rtt_pathway_id IS NOT NULL
-      AND (TRY_CONVERT(DATE, rtt_period_start_date) IS NULL
-           -- TRY_CONVERT turns a bad stop date into NULL, which would look like a clock still running
-           OR (rtt_period_end_date IS NOT NULL AND TRY_CONVERT(DATE, rtt_period_end_date) IS NULL)
-           OR TRY_CONVERT(DATE, rtt_period_end_date) < TRY_CONVERT(DATE, rtt_period_start_date));
+    set @changed = @@rowcount;
+    insert dw.fact_appointment
+    select * from #new as n where not exists (select 1 from dw.fact_appointment as f where f.appointment_id = n.appointment_id);
+    set @total = @@rowcount;
+    insert etl.load_step values (@load_run_id, 'fact_appointment', @total - @changed, @changed, @deleted);
+end;
+go
+create or alter procedure etl.load_rtt_pathways @load_run_id int
+as
+begin
+    set nocount on;
+    insert etl.rejected_row (load_run_id, table_name, row_id, reason)
+    select @load_run_id, 'referrals', referral_id,
+           case when try_convert(date, rtt_period_start_date) is null then 'Bad clock start date'
+                when try_convert(date, rtt_period_end_date) is null then 'Bad clock stop date'
+                else 'Clock stops before it starts' end
+    from staging.referrals
+    where rtt_pathway_id is not null
+      and (try_convert(date, rtt_period_start_date) is null
+           -- try_convert turns a bad stop date into null, which would look like a clock still running
+           or (rtt_period_end_date is not null and try_convert(date, rtt_period_end_date) is null)
+           or try_convert(date, rtt_period_end_date) < try_convert(date, rtt_period_start_date));
 
-    SELECT f.referral_id, MIN(d.full_date) AS first_attended INTO #first
-    FROM dw.fact_appointment AS f
-    JOIN dw.dim_date AS d ON d.date_key = f.date_key
-    JOIN dw.dim_attendance_status AS s ON s.status_key = f.status_key
-    WHERE s.status_group = 'Attended' AND f.is_first = 1 AND f.referral_id IS NOT NULL
-    GROUP BY f.referral_id;
+    select f.referral_id, min(d.full_date) as first_attended into #first
+    from dw.fact_appointment as f
+    join dw.dim_date as d on d.date_key = f.date_key
+    join dw.dim_attendance_status as s on s.status_key = f.status_key
+    where s.status_group = 'Attended' and f.is_first = 1 and f.referral_id is not null
+    group by f.referral_id;
 
-    SELECT r.rtt_pathway_id AS pathway_id, r.referral_id, COALESCE(p.patient_key, -1) AS patient_key,
-           COALESCE(sp.specialty_key, -1) AS specialty_key, COALESCE(si.site_key, -1) AS site_key,
+    select r.rtt_pathway_id as pathway_id, r.referral_id, coalesce(p.patient_key, -1) as patient_key,
+           coalesce(sp.specialty_key, -1) as specialty_key, coalesce(si.site_key, -1) as site_key,
            x.clock_start, x.clock_stop, fa.first_attended
-    INTO #new
-    FROM staging.referrals AS r
-    CROSS APPLY (SELECT TRY_CONVERT(DATE, r.rtt_period_start_date) AS clock_start, TRY_CONVERT(DATE, r.rtt_period_end_date) AS clock_stop) AS x
-    LEFT JOIN dw.dim_patient AS p ON p.mrn = r.mrn AND x.clock_start >= p.valid_from AND x.clock_start < p.valid_to
-    LEFT JOIN dw.dim_specialty AS sp ON sp.specialty_code = r.specialty_code
-    LEFT JOIN dw.dim_site AS si ON si.site_code = r.site_code
-    LEFT JOIN #first AS fa ON fa.referral_id = r.referral_id
-    WHERE r.rtt_pathway_id IS NOT NULL AND x.clock_start IS NOT NULL AND (r.rtt_period_end_date IS NULL OR x.clock_stop >= x.clock_start);
+    into #new
+    from staging.referrals as r
+    cross apply (select try_convert(date, r.rtt_period_start_date) as clock_start, try_convert(date, r.rtt_period_end_date) as clock_stop) as x
+    left join dw.dim_patient as p on p.mrn = r.mrn and x.clock_start >= p.valid_from and x.clock_start < p.valid_to
+    left join dw.dim_specialty as sp on sp.specialty_code = r.specialty_code
+    left join dw.dim_site as si on si.site_code = r.site_code
+    left join #first as fa on fa.referral_id = r.referral_id
+    where r.rtt_pathway_id is not null and x.clock_start is not null and (r.rtt_period_end_date is null or x.clock_stop >= x.clock_start);
 
-    DECLARE @inserted INT, @updated INT, @deleted INT;
-    DELETE m FROM dw.fact_rtt_month_end AS m WHERE NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.pathway_id = m.pathway_id);
-    DELETE f FROM dw.fact_rtt_pathway AS f WHERE NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.pathway_id = f.pathway_id);
-    SET @deleted = @@ROWCOUNT;
-    UPDATE f SET referral_id = n.referral_id, patient_key = n.patient_key, specialty_key = n.specialty_key, site_key = n.site_key,
+    declare @inserted int, @updated int, @deleted int;
+    delete m from dw.fact_rtt_month_end as m where not exists (select 1 from #new as n where n.pathway_id = m.pathway_id);
+    delete f from dw.fact_rtt_pathway as f where not exists (select 1 from #new as n where n.pathway_id = f.pathway_id);
+    set @deleted = @@rowcount;
+    update f set referral_id = n.referral_id, patient_key = n.patient_key, specialty_key = n.specialty_key, site_key = n.site_key,
                  clock_start = n.clock_start, clock_stop = n.clock_stop, first_attended = n.first_attended
-    FROM dw.fact_rtt_pathway AS f JOIN #new AS n ON n.pathway_id = f.pathway_id
-    WHERE EXISTS (SELECT n.referral_id, n.patient_key, n.specialty_key, n.site_key, n.clock_start, n.clock_stop, n.first_attended
-                  EXCEPT SELECT f.referral_id, f.patient_key, f.specialty_key, f.site_key, f.clock_start, f.clock_stop, f.first_attended);
-    SET @updated = @@ROWCOUNT;
-    INSERT dw.fact_rtt_pathway (pathway_id, referral_id, patient_key, specialty_key, site_key, clock_start, clock_stop, first_attended)
-    SELECT * FROM #new AS n WHERE NOT EXISTS (SELECT 1 FROM dw.fact_rtt_pathway AS f WHERE f.pathway_id = n.pathway_id);
-    SET @inserted = @@ROWCOUNT;
-    INSERT etl.load_step VALUES (@load_run_id, 'fact_rtt_pathway', @inserted, @updated, @deleted);
-END;
-GO
-CREATE OR ALTER PROCEDURE etl.load_rtt_month_ends @load_run_id INT, @as_of DATE, @first_month_end DATE = '2023-04-30'
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT date_key, full_date INTO #month_ends FROM dw.dim_date
-    WHERE is_month_end = 1 AND full_date BETWEEN @first_month_end AND @as_of;
+    from dw.fact_rtt_pathway as f join #new as n on n.pathway_id = f.pathway_id
+    where exists (select n.referral_id, n.patient_key, n.specialty_key, n.site_key, n.clock_start, n.clock_stop, n.first_attended
+                  except select f.referral_id, f.patient_key, f.specialty_key, f.site_key, f.clock_start, f.clock_stop, f.first_attended);
+    set @updated = @@rowcount;
+    insert dw.fact_rtt_pathway (pathway_id, referral_id, patient_key, specialty_key, site_key, clock_start, clock_stop, first_attended)
+    select * from #new as n where not exists (select 1 from dw.fact_rtt_pathway as f where f.pathway_id = n.pathway_id);
+    set @inserted = @@rowcount;
+    insert etl.load_step values (@load_run_id, 'fact_rtt_pathway', @inserted, @updated, @deleted);
+end;
+go
+create or alter procedure etl.load_rtt_month_ends @load_run_id int, @as_of date, @first_month_end date = '2023-04-30'
+as
+begin
+    set nocount on;
+    select date_key, full_date into #month_ends from dw.dim_date
+    where is_month_end = 1 and full_date between @first_month_end and @as_of;
 
-    SELECT f.referral_id, d.full_date AS appointment_date, b.full_date AS booked_date, f.cancelled_date,
-           IIF(s.status_group = 'Attended', 1, 0) AS attended
-    INTO #appointments
-    FROM dw.fact_appointment AS f
-    JOIN dw.dim_date AS d ON d.date_key = f.date_key
-    LEFT JOIN dw.dim_date AS b ON b.date_key = f.booked_date_key
-    JOIN dw.dim_attendance_status AS s ON s.status_key = f.status_key
-    WHERE f.referral_id IS NOT NULL;
-    CREATE CLUSTERED INDEX ix ON #appointments (referral_id, appointment_date);
+    select f.referral_id, d.full_date as appointment_date, b.full_date as booked_date, f.cancelled_date,
+           iif(s.status_group = 'Attended', 1, 0) as attended
+    into #appointments
+    from dw.fact_appointment as f
+    join dw.dim_date as d on d.date_key = f.date_key
+    left join dw.dim_date as b on b.date_key = f.booked_date_key
+    join dw.dim_attendance_status as s on s.status_key = f.status_key
+    where f.referral_id is not null;
+    create clustered index ix on #appointments (referral_id, appointment_date);
 
-    WITH contact AS (
-        SELECT m.date_key AS month_end_key, m.full_date AS month_end, p.pathway_id, p.specialty_key, p.site_key, p.clock_start,
-               MAX(CASE WHEN x.attended = 1 AND x.appointment_date <= m.full_date THEN x.appointment_date END) AS last_attended,
-               MAX(CASE WHEN x.appointment_date > m.full_date AND x.booked_date <= m.full_date
-                         AND (x.cancelled_date IS NULL OR x.cancelled_date > m.full_date) THEN 1 ELSE 0 END) AS has_future_booking
-        FROM #month_ends AS m
-        JOIN dw.fact_rtt_pathway AS p ON p.clock_start <= m.full_date AND (p.clock_stop IS NULL OR p.clock_stop > m.full_date)
-        LEFT JOIN #appointments AS x ON x.referral_id = p.referral_id
-        GROUP BY m.date_key, m.full_date, p.pathway_id, p.specialty_key, p.site_key, p.clock_start
+    with contact as (
+        select m.date_key as month_end_key, m.full_date as month_end, p.pathway_id, p.specialty_key, p.site_key, p.clock_start,
+               max(case when x.attended = 1 and x.appointment_date <= m.full_date then x.appointment_date end) as last_attended,
+               max(case when x.appointment_date > m.full_date and x.booked_date <= m.full_date
+                         and (x.cancelled_date is null or x.cancelled_date > m.full_date) then 1 else 0 end) as has_future_booking
+        from #month_ends as m
+        join dw.fact_rtt_pathway as p on p.clock_start <= m.full_date and (p.clock_stop is null or p.clock_stop > m.full_date)
+        left join #appointments as x on x.referral_id = p.referral_id
+        group by m.date_key, m.full_date, p.pathway_id, p.specialty_key, p.site_key, p.clock_start
     )
-    SELECT month_end_key, pathway_id, specialty_key, site_key, DATEDIFF(DAY, clock_start, month_end) AS days_waited, last_attended,
-           CAST(has_future_booking AS BIT) AS has_future_booking,
-           CAST(IIF(has_future_booking = 0 AND COALESCE(last_attended, clock_start) <= DATEADD(WEEK, -26, month_end), 1, 0) AS BIT)
-               AS needs_validation
-    INTO #new
-    FROM contact;
+    select month_end_key, pathway_id, specialty_key, site_key, datediff(day, clock_start, month_end) as days_waited, last_attended,
+           cast(has_future_booking as bit) as has_future_booking,
+           cast(iif(has_future_booking = 0 and coalesce(last_attended, clock_start) <= dateadd(week, -26, month_end), 1, 0) as bit)
+               as needs_validation
+    into #new
+    from contact;
 
-    DECLARE @inserted INT, @updated INT, @deleted INT;
+    declare @inserted int, @updated int, @deleted int;
     -- late clock stops: take the pathway out of month ends already loaded
-    DELETE f FROM dw.fact_rtt_month_end AS f
-    WHERE f.month_end_key IN (SELECT date_key FROM #month_ends)
-      AND NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.month_end_key = f.month_end_key AND n.pathway_id = f.pathway_id);
-    SET @deleted = @@ROWCOUNT;
-    UPDATE f SET specialty_key = n.specialty_key, site_key = n.site_key, days_waited = n.days_waited, last_attended = n.last_attended,
+    delete f from dw.fact_rtt_month_end as f
+    where f.month_end_key in (select date_key from #month_ends)
+      and not exists (select 1 from #new as n where n.month_end_key = f.month_end_key and n.pathway_id = f.pathway_id);
+    set @deleted = @@rowcount;
+    update f set specialty_key = n.specialty_key, site_key = n.site_key, days_waited = n.days_waited, last_attended = n.last_attended,
                  has_future_booking = n.has_future_booking, needs_validation = n.needs_validation
-    FROM dw.fact_rtt_month_end AS f JOIN #new AS n ON n.month_end_key = f.month_end_key AND n.pathway_id = f.pathway_id
-    WHERE EXISTS (SELECT n.* EXCEPT
-                  SELECT f.month_end_key, f.pathway_id, f.specialty_key, f.site_key, f.days_waited, f.last_attended,
+    from dw.fact_rtt_month_end as f join #new as n on n.month_end_key = f.month_end_key and n.pathway_id = f.pathway_id
+    where exists (select n.* except
+                  select f.month_end_key, f.pathway_id, f.specialty_key, f.site_key, f.days_waited, f.last_attended,
                          f.has_future_booking, f.needs_validation);
-    SET @updated = @@ROWCOUNT;
-    INSERT dw.fact_rtt_month_end
-    SELECT * FROM #new AS n
-    WHERE NOT EXISTS (SELECT 1 FROM dw.fact_rtt_month_end AS f WHERE f.month_end_key = n.month_end_key AND f.pathway_id = n.pathway_id);
-    SET @inserted = @@ROWCOUNT;
-    INSERT etl.load_step VALUES (@load_run_id, 'fact_rtt_month_end', @inserted, @updated, @deleted);
-END;
-GO
+    set @updated = @@rowcount;
+    insert dw.fact_rtt_month_end
+    select * from #new as n
+    where not exists (select 1 from dw.fact_rtt_month_end as f where f.month_end_key = n.month_end_key and f.pathway_id = n.pathway_id);
+    set @inserted = @@rowcount;
+    insert etl.load_step values (@load_run_id, 'fact_rtt_month_end', @inserted, @updated, @deleted);
+end;
+go

@@ -1,36 +1,36 @@
-IF DB_ID('OutpatientWarehouse') IS NULL CREATE DATABASE OutpatientWarehouse;
-GO
-ALTER DATABASE OutpatientWarehouse SET RECOVERY SIMPLE;
-GO
-USE OutpatientWarehouse;
-GO
-IF SCHEMA_ID('staging') IS NULL EXEC ('CREATE SCHEMA staging');
-IF SCHEMA_ID('dw')      IS NULL EXEC ('CREATE SCHEMA dw');
-IF SCHEMA_ID('etl')     IS NULL EXEC ('CREATE SCHEMA etl');
-IF SCHEMA_ID('report')  IS NULL EXEC ('CREATE SCHEMA report');
-IF SCHEMA_ID('answers') IS NULL EXEC ('CREATE SCHEMA answers');   -- only the tests read this
-GO
-DROP TABLE IF EXISTS etl.load_step, etl.rejected_row, etl.load_run;
-CREATE TABLE etl.load_run (
-    load_run_id   INT IDENTITY PRIMARY KEY,
-    as_of_date    DATE           NOT NULL,
-    started_at    DATETIME2(0)   NOT NULL DEFAULT SYSDATETIME(),
-    finished_at   DATETIME2(0)   NULL,
-    status        VARCHAR(10)    NOT NULL DEFAULT 'Running',
-    error_message NVARCHAR(2000) NULL
+if db_id('OutpatientWarehouse') is null create database OutpatientWarehouse;
+go
+alter database OutpatientWarehouse set recovery simple;
+go
+use OutpatientWarehouse;
+go
+if schema_id('staging') is null exec ('create schema staging');
+if schema_id('dw')      is null exec ('create schema dw');
+if schema_id('etl')     is null exec ('create schema etl');
+if schema_id('report')  is null exec ('create schema report');
+if schema_id('answers') is null exec ('create schema answers');   -- only the tests read this
+go
+drop table if exists etl.load_step, etl.rejected_row, etl.load_run;
+create table etl.load_run (
+    load_run_id   int identity primary key,
+    as_of_date    date           not null,
+    started_at    datetime2(0)   not null default sysdatetime(),
+    finished_at   datetime2(0)   null,
+    status        varchar(10)    not null default 'Running',
+    error_message nvarchar(2000) null
 );
-CREATE TABLE etl.load_step (
-    load_run_id INT         NOT NULL REFERENCES etl.load_run,
-    table_name  VARCHAR(60) NOT NULL,
-    inserted    INT         NOT NULL,
-    updated     INT         NOT NULL,
-    deleted     INT         NOT NULL,
-    PRIMARY KEY (load_run_id, table_name)
+create table etl.load_step (
+    load_run_id int         not null references etl.load_run,
+    table_name  varchar(60) not null,
+    inserted    int         not null,
+    updated     int         not null,
+    deleted     int         not null,
+    primary key (load_run_id, table_name)
 );
-CREATE TABLE etl.rejected_row (
-    load_run_id INT          NOT NULL REFERENCES etl.load_run,
-    table_name  VARCHAR(60)  NOT NULL,
-    row_id      VARCHAR(60)  NULL,
-    reason      VARCHAR(200) NOT NULL
+create table etl.rejected_row (
+    load_run_id int          not null references etl.load_run,
+    table_name  varchar(60)  not null,
+    row_id      varchar(60)  null,
+    reason      varchar(200) not null
 );
-GO
+go
