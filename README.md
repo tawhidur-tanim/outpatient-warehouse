@@ -1,6 +1,6 @@
 # Outpatient data warehouse
 
-At the end of September 2025, 505 pathways had been waiting a year or more. For 474 of them the patient had not been seen in the last 26 weeks and had nothing booked. Most were referrals that had been lost, not patients in a queue.
+At the end of September 2025, 505 pathways had been waiting a year or more. For 474 of them the patient had not been seen in the last 26 weeks and had nothing booked. Most of the 505 were lost referrals.
 
 This SQL Server project turns three hospital extracts (patients, referrals and outpatient appointments) into a small data warehouse. It reports referral-to-treatment (RTT) waiting times and outpatient activity, and lists the pathways someone should check.
 
@@ -17,7 +17,7 @@ A pathway is flagged when it has gone 26 weeks with no attendance and has no fut
 | All waits | 4,035 | 855 | 429 |
 | 52 weeks or more | 505 | 474 | 368 |
 
-The data set lists the referrals it planted as lost, so the flag can be tested. It found all 429 that had waited 26 weeks or more. It is not proof that a referral is lost: 262 of the 855 had their first appointment after September. They still needed someone to check that a booking was coming.
+The data set lists the referrals it planted as lost, so the flag can be tested. It found all 429 that had waited 26 weeks or more. A flag does not prove a referral is lost, because 262 of the 855 had their first appointment after September. Someone still needed to check that those had a booking coming.
 
 September is used because the data stops in March 2026. After that, a missing booking may only mean the data ended.
 
@@ -32,7 +32,7 @@ September is used because the data stops in March 2026. After that, a missing bo
 
 There are also dimensions for date, specialty, site and attendance status.
 
-- **Patient history:** a new GP practice or postcode starts a new version, so past activity stays with the old practice. Other changes are corrected in place.
+- **Patient history:** a new GP practice or postcode starts a new version, so past activity stays with the old practice. Other changes overwrite the existing row.
 - **Merged records:** 198 hospital numbers were replaced by another. `current_mrn` gives the number to count by.
 - **Month-end snapshots:** each uses only the bookings known on that date. If a clock stop is entered late, the month ends after it are corrected.
 - **Unknown codes:** these load against a row called Unknown, so they can be counted.
@@ -45,7 +45,7 @@ There are also dimensions for date, specialty, site and attendance status.
 - Rows with a bad date go to `etl.rejected_row` with the reason.
 - If anything fails, the warehouse stays as it was.
 
-`sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The ETL is written in T-SQL. It does not use SSIS.
+`sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The ETL is all T-SQL, with no SSIS.
 
 ## Tests
 
@@ -68,7 +68,7 @@ The views in `report` can be opened from Excel or Power BI at `localhost,1437`.
 ## Limits
 
 - The extracts are full copies, so each load compares every row. A much bigger trust would need extracts of changes only.
-- The sample patient file is a single snapshot, so patient history is shown by the tests, not by the data.
+- The sample patient file is a single snapshot, so only the tests show patient history working.
 - Attendance status is the final one. The data also has a log of status changes, which is not used.
 
 ## Credits
