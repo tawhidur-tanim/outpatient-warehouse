@@ -15,9 +15,9 @@ A pathway is one patient's wait from referral to treatment. It gets flagged when
 | All waits | 4,035 | 855 | 429 |
 | 52 weeks or more | 505 | 474 | 368 |
 
-The data comes with a list of referrals that were lost on purpose. The flag caught all 429 that had waited 26 weeks or more. It also picks up patients who were just waiting: 262 of the 855 were first seen after September.
+The data comes with a list of referrals that were lost on purpose. The flag caught all 429 that had waited 26 weeks or more. Not every flagged patient is lost, and 262 of the 855 were first seen after September.
 
-These are September figures because the data stops in March 2026 and nothing is booked past that.
+September is used because the data, including bookings, stops in March 2026.
 
 ## Tables
 
@@ -32,7 +32,7 @@ These are September figures because the data stops in March 2026 and nothing is 
 
 `etl.run_load` is one transaction. It stops if the appointment or referral extract is more than 10% smaller than the warehouse, or if more than 1% of either is rejected. Otherwise bad rows go to `etl.rejected_row` with a reason. `sql/08_nightly_job.sql` schedules it for 02:00, with the date fixed at 31 March 2026 for the sample.
 
-The tests check 648 RTT rows and 1,044 outpatient rows against the monthly counts published with the data, then try repeat, late and broken loads.
+The tests check 648 RTT rows and 1,044 outpatient rows against the monthly counts published with the data. There are also tests for repeat loads, late clock stops and loads that should fail.
 
 ## Run it
 
