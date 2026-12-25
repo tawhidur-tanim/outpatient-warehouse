@@ -1,10 +1,10 @@
 # Outpatient data warehouse
 
-At the end of September 2025, 505 pathways had been waiting a year or more. For 474 of them the patient had not been seen in the last 26 weeks and had nothing booked. Most of the 505 were lost referrals.
+Which patients have been forgotten on a waiting list? At the end of September 2025, 505 referrals had waited a year or more. In 474 of them the patient hadn't been seen for that referral in 26 weeks and had nothing booked for it. Most of the 505 turned out to be lost referrals.
 
-This SQL Server project turns three hospital extracts (patients, referrals and outpatient appointments) into a small data warehouse. It reports referral-to-treatment (RTT) waiting times and outpatient activity, and lists the pathways someone should check.
+This SQL Server project turns three hospital extracts (patients, referrals and outpatient appointments) into a small data warehouse. It reports referral-to-treatment (RTT) waiting times and outpatient activity, and lists the pathways someone should check. A pathway is one patient's wait, from referral to treatment.
 
-The data is [synthetic](https://github.com/ThomUK/synthetic-hospital-data) and describes a fictional trust. No real patients or hospitals.
+The patients and the hospital are made up. The data comes from [synthetic-hospital-data](https://github.com/ThomUK/synthetic-hospital-data).
 
 ![Year-long waits at each month end](docs/year-long-waits.png)
 
@@ -46,7 +46,7 @@ There are also dimensions for date, specialty, site and attendance status.
 - Appointments with a bad date and pathways with a bad clock start or stop go to `etl.rejected_row` with the reason. If the row was loaded before, it comes out of the warehouse until the date is fixed. Bad booking and cancellation dates are left blank.
 - If anything fails, the warehouse stays as it was.
 
-`sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The ETL is all T-SQL, with no SSIS.
+`sql/08_nightly_job.sql` sets up a SQL Server Agent job to run it at 02:00. The job uses a fixed date, 31 March 2026, because the sample stops there. Live data would use yesterday's date. The ETL is all T-SQL, with no SSIS.
 
 ## Tests
 
