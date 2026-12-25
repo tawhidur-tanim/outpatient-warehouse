@@ -1,32 +1,31 @@
 /// One row per referral still waiting for treatment at each month end.
 table 'Waiting List'
 
-	/// Patients still waiting at the last month end in the selection. Month ends are snapshots, so they are never added together.
+	/// Still waiting at the last month end selected. Month ends can't be added together.
 	measure 'Open Pathways' = CALCULATE ( COUNTROWS ( 'Waiting List' ), LASTDATE ( 'Date'[Date] ) )
 		formatString: #,##0
 		displayFolder: Waiting list
 
-	/// Open pathways that have waited less than 18 weeks (126 days).
+	/// 18 weeks is 126 days.
 	measure 'Within 18 Weeks' = CALCULATE ( [Open Pathways], 'Waiting List'[Days Waited] < 126 )
 		formatString: #,##0
 		displayFolder: Waiting list
 
-	/// Share of open pathways that have waited less than 18 weeks. The NHS standard is 92%.
+	/// The NHS standard is 92%.
 	measure 'Within 18 Weeks (%)' = DIVIDE ( [Within 18 Weeks], [Open Pathways] )
 		formatString: 0.0%
 		displayFolder: Waiting list
 
-	/// Open pathways that have waited 52 weeks (364 days) or more.
+	/// 52 weeks is 364 days.
 	measure 'Over 52 Weeks' = CALCULATE ( [Open Pathways], 'Waiting List'[Days Waited] >= 364 )
 		formatString: #,##0
 		displayFolder: Waiting list
 
-	/// Open pathways that have waited 65 weeks (455 days) or more.
+	/// 65 weeks is 455 days.
 	measure 'Over 65 Weeks' = CALCULATE ( [Open Pathways], 'Waiting List'[Days Waited] >= 455 )
 		formatString: #,##0
 		displayFolder: Waiting list
 
-	/// Half of the open pathways have waited longer than this.
 	measure 'Median Wait (Weeks)' = DIVIDE ( CALCULATE ( MEDIAN ( 'Waiting List'[Days Waited] ), LASTDATE ( 'Date'[Date] ) ), 7 )
 		formatString: 0.0
 		displayFolder: Waiting list
@@ -39,7 +38,7 @@ table 'Waiting List'
 		formatString: #,##0
 		displayFolder: Waiting list
 
-	/// Difference from one year earlier. Blank when there is no earlier year.
+	/// Blank when there is no earlier year.
 	measure 'Over 52 Weeks (Change on Year)' =
 			VAR LastYear = [Over 52 Weeks (LY)]
 			RETURN
@@ -47,17 +46,15 @@ table 'Waiting List'
 		formatString: +#,##0;-#,##0;0
 		displayFolder: Waiting list
 
-	/// Open pathways with no attendance for 26 weeks and nothing booked. The referral may have been lost.
+	/// Not seen for 26 weeks and nothing booked.
 	measure 'To Check' = CALCULATE ( [Open Pathways], 'Waiting List'[Needs Checking] = TRUE () )
 		formatString: #,##0
 		displayFolder: Referrals to check
 
-	/// Share of open pathways that need checking.
 	measure 'To Check (%)' = DIVIDE ( [To Check], [Open Pathways] )
 		formatString: 0.0%
 		displayFolder: Referrals to check
 
-	/// Pathways that need checking and have waited 52 weeks or more.
 	measure 'To Check Over 52 Weeks' = CALCULATE ( [Over 52 Weeks], 'Waiting List'[Needs Checking] = TRUE () )
 		formatString: #,##0
 		displayFolder: Referrals to check
@@ -67,7 +64,6 @@ table 'Waiting List'
 		formatString: #,##0
 		displayFolder: Referrals to check
 
-	/// Share of the waits of 52 weeks or more that need checking.
 	measure 'Over 52 Weeks To Check (%)' = DIVIDE ( [To Check Over 52 Weeks], [Over 52 Weeks] )
 		formatString: 0.0%
 		displayFolder: Referrals to check
@@ -91,13 +87,11 @@ table 'Waiting List'
 		summarizeBy: none
 		sourceColumn: Site Code
 
-	/// Pathway number, for looking the patient up.
 	column Pathway
 		dataType: string
 		summarizeBy: none
 		sourceColumn: Pathway
 
-	/// Date the waiting time started.
 	column 'Clock Start'
 		dataType: dateTime
 		formatString: dd mmm yyyy
@@ -111,14 +105,13 @@ table 'Waiting List'
 		summarizeBy: none
 		sourceColumn: Days Waited
 
-	/// Full weeks waited at the month end.
 	column 'Weeks Waited'
 		dataType: int64
 		formatString: 0
 		summarizeBy: none
 		sourceColumn: Weeks Waited
 
-	/// Last appointment attended before the month end. Blank if never seen.
+	/// Blank if never seen.
 	column 'Last Seen'
 		dataType: dateTime
 		formatString: dd mmm yyyy
@@ -139,7 +132,7 @@ table 'Waiting List'
 				    Rows = Csv.Document(File, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    Headers = Table.PromoteHeaders(Rows, [PromoteAllScalars = true]),
 				    Renamed = Table.RenameColumns(Headers, {{"month_end", "Month End"}, {"specialty_code", "Specialty Code"}, {"site_code", "Site Code"}, {"pathway_id", "Pathway"}, {"clock_start", "Clock Start"}, {"days_waited", "Days Waited"}, {"last_attended", "Last Seen"}, {"needs_checking", "Needs Checking"}}),
-				    // A blank date is empty text in the file, and has to become null before it can be a date.
+				    // blank dates come in as empty text
 				    Blanks = Table.ReplaceValue(Renamed, "", null, Replacer.ReplaceValue, {"Last Seen"}),
 				    Typed = Table.TransformColumnTypes(Blanks, {{"Month End", type date}, {"Specialty Code", type text}, {"Site Code", type text}, {"Pathway", type text}, {"Clock Start", type date}, {"Days Waited", Int64.Type}, {"Last Seen", type date}, {"Needs Checking", type logical}}, "en-GB"),
 				    Weeks = Table.AddColumn(Typed, "Weeks Waited", each Number.IntegerDivide([Days Waited], 7), Int64.Type)

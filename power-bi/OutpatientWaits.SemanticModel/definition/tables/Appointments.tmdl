@@ -1,47 +1,43 @@
 /// Appointment counts, one row per month, specialty, site, outcome, visit type and contact type.
 table Appointments
 
-	/// Appointments where the patient was seen.
 	measure Attended = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Attended" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Appointments missed without warning, or where the patient came too late to be seen.
+	/// Includes patients who came too late to be seen.
 	measure 'Did Not Attend' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Did not attend" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Missed appointments as a share of attended and missed. Cancelled appointments are left out.
+	/// Cancelled appointments are left out.
 	measure 'Did Not Attend (%)' = DIVIDE ( [Did Not Attend], [Attended] + [Did Not Attend] )
 		formatString: 0.0%
 		displayFolder: Appointments
 
-	/// Appointments the hospital cancelled or moved.
+	/// Includes appointments the hospital moved.
 	measure 'Cancelled by Hospital' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Hospital cancelled" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Appointments the patient cancelled.
 	measure 'Cancelled by Patient' = CALCULATE ( SUM ( Appointments[Appointment Count] ), Appointments[Outcome] = "Patient cancelled" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Hospital cancellations as a share of all appointments, including cancelled ones.
+	/// Out of all appointments, including cancelled ones.
 	measure 'Cancelled by Hospital (%)' = DIVIDE ( [Cancelled by Hospital], SUM ( Appointments[Appointment Count] ) )
 		formatString: 0.0%
 		displayFolder: Appointments
 
-	/// First appointments attended.
 	measure 'First Visits' = CALCULATE ( [Attended], Appointments[Visit Type] = "First" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Follow-up appointments attended.
 	measure 'Follow-up Visits' = CALCULATE ( [Attended], Appointments[Visit Type] = "Follow-up" )
 		formatString: #,##0
 		displayFolder: Appointments
 
-	/// Share of attended appointments held by telephone.
+	/// Attended appointments only.
 	measure 'Telephone (%)' = DIVIDE ( CALCULATE ( [Attended], Appointments[Contact Type] = "Telephone" ), [Attended] )
 		formatString: 0.0%
 		displayFolder: Appointments

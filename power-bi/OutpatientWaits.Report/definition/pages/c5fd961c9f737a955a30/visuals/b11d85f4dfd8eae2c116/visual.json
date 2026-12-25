@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "This flag is a prompt to look, not proof that a referral was lost. Some of these patients get their first appointment later. After September 2025 the flag may count too many, because the data ends in March 2026 and later bookings are missing.",
+                    "value": "Not all of these are lost. After September 2025 the count may be too high, as the data has no bookings past March 2026.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "10pt",
