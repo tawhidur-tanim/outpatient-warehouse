@@ -63,19 +63,19 @@ create or alter procedure etl.load_staging
 as
 begin
     set nocount on;
-    exec etl.bulk_load 'staging.patients',          '/data/layer1/pas_patients.csv';
-    exec etl.bulk_load 'staging.referrals',         '/data/layer1/pas_referrals.csv';
-    exec etl.bulk_load 'staging.appointments',      '/data/layer1/pas_outpatient_appointments.csv';
-    exec etl.bulk_load 'staging.patient_events',    '/data/layer1/pas_adt_events.csv';
-    exec etl.bulk_load 'staging.specialties',       '/data/reference/specialties.csv';
-    exec etl.bulk_load 'staging.sites',             '/data/reference/sites.csv';
-    exec etl.bulk_load 'staging.attendance_status', '/data/reference/attendance_status.csv';
+    exec etl.bulk_load 'staging.patients',          '$(DataFolder)/layer1/pas_patients.csv';
+    exec etl.bulk_load 'staging.referrals',         '$(DataFolder)/layer1/pas_referrals.csv';
+    exec etl.bulk_load 'staging.appointments',      '$(DataFolder)/layer1/pas_outpatient_appointments.csv';
+    exec etl.bulk_load 'staging.patient_events',    '$(DataFolder)/layer1/pas_adt_events.csv';
+    exec etl.bulk_load 'staging.specialties',       '$(DataFolder)/reference/specialties.csv';
+    exec etl.bulk_load 'staging.sites',             '$(DataFolder)/reference/sites.csv';
+    exec etl.bulk_load 'staging.attendance_status', '$(DataFolder)/reference/attendance_status.csv';
 end;
 go
 exec etl.load_staging;
-exec etl.bulk_load 'answers.mess_log',       '/data/answers/mess_log.csv';
-exec etl.bulk_load 'answers.rtt_incomplete', '/data/aggregate/rtt_incomplete.csv';
-exec etl.bulk_load 'answers.op_monthly',     '/data/aggregate/op_monthly.csv';
+exec etl.bulk_load 'answers.mess_log',       '$(DataFolder)/answers/mess_log.csv';
+exec etl.bulk_load 'answers.rtt_incomplete', '$(DataFolder)/aggregate/rtt_incomplete.csv';
+exec etl.bulk_load 'answers.op_monthly',     '$(DataFolder)/aggregate/op_monthly.csv';
 select (select count(*) from staging.patients) as patients, (select count(*) from staging.referrals) as referrals,
        (select count(*) from staging.appointments) as appointments;
 go
