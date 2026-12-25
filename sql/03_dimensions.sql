@@ -65,7 +65,8 @@ insert dw.dim_date (date_key, full_date, month_start, month_name, financial_year
 select year(d) * 10000 + month(d) * 100 + day(d), d, datefromparts(year(d), month(d), 1), format(d, 'MMM yyyy', 'en-GB'),
        concat(fy, '/', right(fy + 1, 2)), datename(weekday, d),
        iif(datename(weekday, d) in ('Saturday', 'Sunday'), 1, 0), iif(d = eomonth(d), 1, 0)
-from generate_series(0, datediff(day, '2020-01-01', '2029-12-31')) as s
+from (select top (datediff(day, '2020-01-01', '2029-12-31') + 1) row_number() over (order by (select null)) - 1 as value
+      from sys.all_objects as a cross join sys.all_objects as b) as s
 cross apply (select dateadd(day, s.value, cast('2020-01-01' as date)) as d) as x
 cross apply (select year(d) - iif(month(d) < 4, 1, 0) as fy) as y;
 go
