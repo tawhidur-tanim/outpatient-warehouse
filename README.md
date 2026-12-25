@@ -42,6 +42,7 @@ There are also dimensions for date, specialty, site and attendance status.
 `etl.run_load` runs as one transaction and logs the rows inserted, updated and deleted for each table. It takes about 20 seconds the first time.
 
 - It stops if an extract is more than 10% smaller than the warehouse, because a cut-off file would look like thousands of deletions.
+- It also stops if more than 1% of appointments or referrals are rejected.
 - Rows with a bad date go to `etl.rejected_row` with the reason.
 - If anything fails, the warehouse stays as it was.
 
@@ -52,7 +53,7 @@ There are also dimensions for date, specialty, site and attendance status.
 - All 648 RTT rows and all 1,044 outpatient rows match the monthly figures published with the data.
 - A repeat load changes nothing.
 - A changed GP practice, a late clock stop and a bad date are each handled as described above.
-- A cut-off extract and a duplicate appointment are both stopped, with no change to the warehouse.
+- A cut-off extract, a duplicate appointment and an extract full of bad dates are all stopped, with no change to the warehouse.
 
 ## Run it
 

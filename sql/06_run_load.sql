@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE etl.run_load @as_of DATE
 AS
 BEGIN
     SET NOCOUNT, XACT_ABORT ON;
-    DECLARE @id INT, @message NVARCHAR(2000);
+    DECLARE @id INT, @message NVARCHAR(2000), @bad_appointments INT, @bad_referrals INT;
     INSERT etl.load_run (as_of_date) VALUES (@as_of);
     SET @id = SCOPE_IDENTITY();
     BEGIN TRY
@@ -26,6 +26,17 @@ BEGIN
         IF (SELECT COUNT(*) FROM dw.fact_appointment) + (SELECT COUNT(*) FROM etl.rejected_row WHERE load_run_id = @id AND table_name = 'appointments')
            <> (SELECT COUNT(*) FROM staging.appointments)
             THROW 50004, 'Loaded and rejected appointments do not add up to the extract.', 1;
+
+        -- A few bad rows are fine. A lot of them usually means a column changed format, and the good rows would be deleted.
+        SELECT @bad_appointments = COUNT(CASE WHEN table_name = 'appointments' THEN 1 END),
+               @bad_referrals    = COUNT(CASE WHEN table_name = 'referrals' THEN 1 END)
+        FROM etl.rejected_row WHERE load_run_id = @id;
+        IF @bad_appointments > 0.01 * (SELECT COUNT(*) FROM staging.appointments)
+           OR @bad_referrals > 0.01 * (SELECT COUNT(*) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL)
+        BEGIN
+            SET @message = CONCAT('Too many rejected rows: ', @bad_appointments, ' appointments and ', @bad_referrals, ' referrals. Load stopped.');
+            THROW 50005, @message, 1;
+        END;
         COMMIT;
         UPDATE etl.load_run SET status = 'Succeeded', finished_at = SYSDATETIME() WHERE load_run_id = @id;
     END TRY
