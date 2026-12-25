@@ -13,7 +13,7 @@ IF EXISTS (SELECT 1 FROM etl.load_step WHERE load_run_id = @id AND inserted + up
     THROW 50101, 'A repeat load changed something.', 1;
 PRINT 'Passed: a repeat load changes nothing';
 
--- Set up a practice change, a late clock stop, a bad appointment date and a bad clock stop date, then load them together
+-- four changes in one load
 DECLARE @mrn VARCHAR(20) = (SELECT MIN(mrn) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL);
 DECLARE @old_versions INT = (SELECT COUNT(*) FROM dw.dim_patient WHERE mrn = @mrn);
 DECLARE @old_activity INT = (SELECT COUNT(*) FROM dw.fact_appointment AS f JOIN dw.dim_patient AS p ON p.patient_key = f.patient_key WHERE p.mrn = @mrn);

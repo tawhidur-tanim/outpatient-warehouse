@@ -1,7 +1,7 @@
 USE OutpatientWarehouse;
 GO
 DROP TABLE IF EXISTS dw.fact_rtt_month_end, dw.fact_rtt_pathway, dw.fact_appointment;
--- Cancelled appointments are in here too.
+-- includes cancelled appointments
 CREATE TABLE dw.fact_appointment (
     appointment_id    VARCHAR(20) NOT NULL PRIMARY KEY NONCLUSTERED,
     referral_id       VARCHAR(20) NULL,
@@ -19,7 +19,7 @@ CREATE TABLE dw.fact_appointment (
 );
 CREATE CLUSTERED COLUMNSTORE INDEX cci_fact_appointment ON dw.fact_appointment;
 
--- RTT = referral to treatment. The row is updated when the patient is first seen and when the clock stops.
+-- RTT = referral to treatment, one row per pathway
 CREATE TABLE dw.fact_rtt_pathway (
     pathway_id        VARCHAR(20) NOT NULL PRIMARY KEY,
     referral_id       VARCHAR(20) NOT NULL,

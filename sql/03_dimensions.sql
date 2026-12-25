@@ -29,8 +29,7 @@ CREATE TABLE dw.dim_attendance_status (
     description  VARCHAR(120) NOT NULL,
     status_group VARCHAR(20)  NOT NULL
 );
--- A new GP practice or postcode starts a new row, so old activity stays with the old practice.
--- Other changes overwrite the existing rows.
+-- new row when GP practice or postcode changes, everything else is overwritten
 CREATE TABLE dw.dim_patient (
     patient_key   INT IDENTITY PRIMARY KEY,
     mrn           VARCHAR(20) NOT NULL,
@@ -92,7 +91,7 @@ BEGIN
     FROM staging.attendance_status AS s
     WHERE NOT EXISTS (SELECT 1 FROM dw.dim_attendance_status AS d WHERE d.status_code = s.status_code);
 
-    -- A40 is a merge message: mrn replaces prior_mrn. The new number can itself be replaced later, so follow the chain.
+    -- A40 = merge, mrn replaces prior_mrn. Merges can chain.
     WITH merges AS (
         SELECT DISTINCT prior_mrn AS old_mrn, mrn AS new_mrn FROM staging.patient_events
         WHERE event_type = 'A40' AND prior_mrn IS NOT NULL AND prior_mrn <> mrn
@@ -119,7 +118,7 @@ BEGIN
                   EXCEPT SELECT d.current_mrn, d.sex, d.date_of_birth, d.ethnicity, d.date_of_death);
     SET @corrected = @@ROWCOUNT;
 
-    -- If the current version already starts on this date, update it. (mrn, valid_from) has to be unique.
+    -- already a version from @as_of, so update it (mrn + valid_from is unique)
     UPDATE d SET gp_practice = p.gp_practice, postcode = p.postcode
     FROM dw.dim_patient AS d JOIN #patients AS p ON p.mrn = d.mrn
     WHERE d.is_current = 1 AND d.valid_from >= @as_of

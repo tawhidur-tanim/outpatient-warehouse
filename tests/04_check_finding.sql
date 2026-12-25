@@ -1,4 +1,4 @@
--- Works out the main finding in the README. M-OP-03 is the list of referrals planted as lost.
+-- figures in the README result table. M-OP-03 = referrals planted as lost
 USE OutpatientWarehouse;
 GO
 SET NOCOUNT ON;

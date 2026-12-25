@@ -11,7 +11,7 @@ BEGIN
     BEGIN TRY
         IF EXISTS (SELECT 1 FROM etl.load_run WHERE status = 'Succeeded' AND as_of_date > @as_of)
             THROW 50001, 'A later date has already been loaded.', 1;
-        -- Rows missing from the extract get deleted, so a cut-off file would wipe thousands of appointments.
+        -- rows missing from the extract get deleted, so catch a cut-off file here
         IF (SELECT COUNT(*) FROM staging.appointments) < 0.9 * (SELECT COUNT(*) FROM dw.fact_appointment)
             THROW 50002, 'The appointments extract is more than 10%% smaller than the warehouse. Load stopped.', 1;
         IF (SELECT COUNT(*) FROM staging.referrals WHERE rtt_pathway_id IS NOT NULL) < 0.9 * (SELECT COUNT(*) FROM dw.fact_rtt_pathway)
@@ -27,7 +27,7 @@ BEGIN
            <> (SELECT COUNT(*) FROM staging.appointments)
             THROW 50004, 'Loaded and rejected appointments do not add up to the extract.', 1;
 
-        -- A few bad rows are fine. A lot of them usually means a column changed format, and the good rows would be deleted.
+        -- rejected rows also get deleted from the warehouse, so stop if there are a lot
         SELECT @bad_appointments = COUNT(CASE WHEN table_name = 'appointments' THEN 1 END),
                @bad_referrals    = COUNT(CASE WHEN table_name = 'referrals' THEN 1 END)
         FROM etl.rejected_row WHERE load_run_id = @id;

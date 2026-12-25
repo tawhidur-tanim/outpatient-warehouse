@@ -31,7 +31,7 @@ BEGIN
     WHERE a.appointment_id IS NOT NULL;
 
     DECLARE @deleted INT, @changed INT, @total INT;
-    -- Delete and reinsert changed rows. A columnstore update does the same thing underneath, but slower.
+    -- delete and reinsert changed rows, columnstore updates do that anyway
     DELETE f FROM dw.fact_appointment AS f WHERE NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.appointment_id = f.appointment_id);
     SET @deleted = @@ROWCOUNT;
     DELETE f FROM dw.fact_appointment AS f JOIN #new AS n ON n.appointment_id = f.appointment_id
@@ -131,7 +131,7 @@ BEGIN
     FROM contact;
 
     DECLARE @inserted INT, @updated INT, @deleted INT;
-    -- A late clock stop means the pathway should come out of month ends we already loaded.
+    -- late clock stops: take the pathway out of month ends already loaded
     DELETE f FROM dw.fact_rtt_month_end AS f
     WHERE f.month_end_key IN (SELECT date_key FROM #month_ends)
       AND NOT EXISTS (SELECT 1 FROM #new AS n WHERE n.month_end_key = f.month_end_key AND n.pathway_id = f.pathway_id);

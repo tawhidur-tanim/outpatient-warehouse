@@ -28,7 +28,7 @@ JOIN dw.dim_specialty AS s ON s.specialty_key = f.specialty_key
 JOIN dw.dim_attendance_status AS st ON st.status_key = f.status_key
 GROUP BY d.month_start, si.site_code, s.specialty_code, s.specialty_name;
 GO
--- Pathways to check at the latest month end. Sort by weeks_waited when you query it, a view has no order.
+-- pathways to check at the latest month end
 CREATE OR ALTER VIEW report.validation_list AS
 SELECT f.pathway_id, p.referral_id, pt.current_mrn AS mrn, s.specialty_name, si.site_name, p.clock_start,
        f.days_waited / 7 AS weeks_waited, f.last_attended
