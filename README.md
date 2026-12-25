@@ -1,6 +1,6 @@
 # Outpatient data warehouse
 
-A SQL Server 2022 warehouse for patient, referral and outpatient appointment extracts. It reports referral-to-treatment (RTT) waits and lists patients who may have been lost on the waiting list. All T-SQL, run in Docker.
+A SQL Server warehouse for patient, referral and outpatient appointment extracts. It reports referral-to-treatment (RTT) waits and lists patients who may have been lost on the waiting list. All T-SQL.
 
 The hospital and patients are made up. The data is the v3 sample from [synthetic-hospital-data](https://github.com/ThomUK/synthetic-hospital-data) (MIT, see `THIRD_PARTY_NOTICES.txt`).
 
@@ -38,14 +38,18 @@ The tests check 648 RTT rows and 1,044 outpatient rows against the monthly count
 
 ## Run it
 
-Needs Docker, `curl` and `unzip`.
+You need `sqlcmd` and SQL Server 2019 or later, with access to the project folder. The download is about 70 MB.
 
-1. Copy `.env.example` to `.env` and set a strong password.
-2. `bash get-data.sh`
-3. `docker compose up -d` and wait about 30 seconds.
-4. `bash run-all.sh` (rebuilds the warehouse every time)
+```powershell
+powershell -ExecutionPolicy Bypass -File get-data.ps1
+powershell -ExecutionPolicy Bypass -File run-all.ps1
+```
 
-The `report` views can also be opened from Excel at `localhost,1437`.
+It uses `localhost` and your Windows login. For another server, add `-Server <name>` to the second command. Each run rebuilds the warehouse.
+
+To create the SQL Agent job that loads it every night at 02:00, add `-NightlyJob`.
+
+The `report` views can also be opened from Excel.
 
 ## Limits
 
