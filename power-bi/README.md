@@ -2,7 +2,7 @@
 
 Three pages: the waiting list, referrals to check, and appointments. The data is synthetic.
 
-Open `OutpatientWaits.pbip` in Power BI Desktop and choose Refresh. It is empty until then. If the project is in a different folder on your computer, first set `DataFolder` under Transform data > Edit parameters to the full path of `power-bi\csv`.
+Open `OutpatientWaits.pbip` in Power BI Desktop. Under Transform data > Edit parameters, set `DataFolder` to the full path of `power-bi\csv` on your computer, then choose Refresh. The report is empty until then.
 
 The report reads CSV files, so it works without SQL Server. `export-csv.ps1` saves them from the `pbi` views in `sql/09_power_bi_views.sql`.
 
